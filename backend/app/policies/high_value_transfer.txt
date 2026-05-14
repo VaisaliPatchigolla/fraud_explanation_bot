@@ -1,0 +1,8 @@
+POLICY: High-Value Transfer Investigation
+When a transaction exceeds $500,000, it is flagged as a High-Value Transfer.
+Investigation Steps:
+1. Verify the source of funds by checking recent deposits to the originating account.
+2. Confirm the identity of the account holder to prevent unauthorized high-value transfers.
+3. Review the destination account for any previous history with the originating account.
+4. If the destination account is international or newly created, escalate to Level 2 Fraud Analyst immediately.
+5. If the transfer aligns with the customer's historical behavior (e.g., business payroll), mark as False Positive.

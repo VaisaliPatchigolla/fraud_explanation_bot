@@ -1,0 +1,7 @@
+POLICY: Zero-Balance Destination Transfer
+Transferring large sums to a newly created account or an account with an existing zero balance is a common money laundering technique.
+Investigation Steps:
+1. Review the destination account's KYC (Know Your Customer) records.
+2. Check for the "smurfing" pattern where multiple accounts transfer funds to this single zero-balance account.
+3. If the destination account is deemed high-risk, freeze the account and request additional documentation from the account holder.
+4. Escalate the incident to the AML (Anti-Money Laundering) compliance team.

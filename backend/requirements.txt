@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+pandas
+websockets
+sqlalchemy
+langchain
+langchain-community
+langchain-huggingface
+chromadb
+sentence-transformers
+requests
+pydantic
+python-dotenv

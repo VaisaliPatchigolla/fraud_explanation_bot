@@ -1,0 +1,7 @@
+POLICY: Complete Account Depletion
+When an account transfers its exact total balance, resulting in a zero balance, it may signify an Account Takeover (ATO).
+Investigation Steps:
+1. Determine if the customer's password or contact info was recently updated.
+2. Verify the IP address or device used for the transaction. If it's a new device, escalate immediately.
+3. Review the destination account. If it is a newly created account or one with no prior relationship, halt the transaction.
+4. Reach out to the customer via multiple channels to verify intent to close or empty the account.

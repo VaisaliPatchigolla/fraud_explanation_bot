@@ -1,0 +1,26 @@
+# Environment files
+.env
+backend/.env
+
+# Dataset
+fraud_dataset.csv
+
+# Databases
+*.db
+*.sqlite3
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Chroma DB
+backend/chroma_db/
+
+# Node modules
+node_modules/
+
+# Build folders
+dist/
+
+# VS Code
+.vscode/
