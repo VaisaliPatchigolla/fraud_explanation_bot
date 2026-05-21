@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 from ..websocket.manager import manager
 from .fraud_engine import detect_fraud
-from ..database.models import Alert
+from ..database.models import Alert, ActivityLog
 
 # We will read fraud_dataset.csv if it exists, otherwise use a dummy generator
 DATASET_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), "fraud_dataset.csv")
@@ -23,8 +23,9 @@ async def stream_transactions(db: Session, speed_seconds: float = 3.0):
             for _, row in chunk.iterrows():
                 transaction = row.to_dict()
                 
-                # Analyze fraud
-                risk_score, severity, matched_rules = detect_fraud(transaction)
+                # Analyze fraud behaviorally
+                result = detect_fraud(transaction, db)
+                risk_score = result['risk_score']
                 
                 if risk_score > 30: # Alert for Medium and above
                     alert = Alert(
@@ -34,12 +35,24 @@ async def stream_transactions(db: Session, speed_seconds: float = 3.0):
                         account_dest=str(transaction.get('nameDest', 'Unknown')),
                         transaction_type=str(transaction.get('type', 'Unknown')),
                         risk_score=risk_score,
-                        severity=severity,
-                        matched_rules=json.dumps(matched_rules)
+                        fraud_confidence=result['fraud_confidence'],
+                        severity=result['severity'],
+                        matched_rules=json.dumps(result['matched_rules']),
+                        suspicion_type=result['suspicion_type'],
+                        urgency=result['urgency'],
+                        recommended_action=result['recommended_action']
                     )
                     db.add(alert)
                     db.commit()
                     db.refresh(alert)
+                    
+                    # Create SOC Activity Log
+                    log = ActivityLog(
+                        message=f"{result['severity']} alert generated: {result['suspicion_type']}",
+                        log_type="alert"
+                    )
+                    db.add(log)
+                    db.commit()
                     
                     await manager.broadcast({
                         "type": "NEW_ALERT",
@@ -48,9 +61,20 @@ async def stream_transactions(db: Session, speed_seconds: float = 3.0):
                             "transaction_id": alert.transaction_id,
                             "amount": alert.amount,
                             "risk_score": alert.risk_score,
+                            "fraud_confidence": alert.fraud_confidence,
                             "severity": alert.severity,
+                            "suspicion_type": alert.suspicion_type,
                             "timestamp": alert.timestamp.isoformat(),
                             "status": alert.status
+                        }
+                    })
+                    
+                    await manager.broadcast({
+                        "type": "NEW_LOG",
+                        "data": {
+                            "message": log.message,
+                            "log_type": log.log_type,
+                            "timestamp": log.timestamp.isoformat()
                         }
                     })
                     
@@ -86,7 +110,8 @@ async def stream_mock_transactions(db: Session, speed_seconds: float):
             "isFraud": is_fraud
         }
         
-        risk_score, severity, matched_rules = detect_fraud(transaction)
+        result = detect_fraud(transaction, db)
+        risk_score = result['risk_score']
         
         if risk_score > 30:
             alert = Alert(
@@ -96,12 +121,24 @@ async def stream_mock_transactions(db: Session, speed_seconds: float):
                 account_dest=transaction['nameDest'],
                 transaction_type=transaction['type'],
                 risk_score=risk_score,
-                severity=severity,
-                matched_rules=json.dumps(matched_rules)
+                fraud_confidence=result['fraud_confidence'],
+                severity=result['severity'],
+                matched_rules=json.dumps(result['matched_rules']),
+                suspicion_type=result['suspicion_type'],
+                urgency=result['urgency'],
+                recommended_action=result['recommended_action']
             )
             db.add(alert)
             db.commit()
             db.refresh(alert)
+            
+            # Create SOC Activity Log
+            log = ActivityLog(
+                message=f"{result['severity']} alert generated: {result['suspicion_type']}",
+                log_type="alert"
+            )
+            db.add(log)
+            db.commit()
             
             await manager.broadcast({
                 "type": "NEW_ALERT",
@@ -110,9 +147,20 @@ async def stream_mock_transactions(db: Session, speed_seconds: float):
                     "transaction_id": alert.transaction_id,
                     "amount": alert.amount,
                     "risk_score": alert.risk_score,
+                    "fraud_confidence": alert.fraud_confidence,
                     "severity": alert.severity,
+                    "suspicion_type": alert.suspicion_type,
                     "timestamp": alert.timestamp.isoformat(),
                     "status": alert.status
+                }
+            })
+            
+            await manager.broadcast({
+                "type": "NEW_LOG",
+                "data": {
+                    "message": log.message,
+                    "log_type": log.log_type,
+                    "timestamp": log.timestamp.isoformat()
                 }
             })
             

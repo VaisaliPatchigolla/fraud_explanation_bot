@@ -31,49 +31,54 @@ Recommended investigation steps:
 4. Escalate or freeze funds if the transaction cannot be validated quickly."""
 
 # AI Explanation Generator
-def generate_explanation(transaction_details: dict, matched_rules: list):
+def generate_full_report(alert: dict):
 
     # Check API Key
     if not OPENROUTER_API_KEY:
         return "OpenRouter API key is missing. Please configure backend/.env"
 
     try:
-        # Convert matched rules into readable text
-        rules_str = ", ".join(matched_rules)
+        rules_str = alert.get("matched_rules", "None")
 
         # Retrieve related fraud policies using RAG
         query = f"""
         Fraud rules matched: {rules_str}
-        Transaction type: {transaction_details.get('type')}
+        Transaction type: {alert.get('transaction_type')}
         """
 
         policies = rag_system.retrieve_policies(query)
 
         policies_context = "\n\n".join(policies)
-        source_account = transaction_details.get("nameOrig") or transaction_details.get("account_orig")
-        destination_account = transaction_details.get("nameDest") or transaction_details.get("account_dest")
 
         # Create AI Prompt
         prompt = f"""
 You are a senior banking fraud analyst.
+Provide a very short, simple, and concise fraud investigation summary.
 
-Analyze the suspicious transaction below and generate:
-
-1. Why this transaction was flagged
-2. Risk severity explanation
-3. Recommended investigation steps
-
-Transaction Details:
-- Amount: ${transaction_details.get('amount')}
-- Transaction Type: {transaction_details.get('type')}
-- Source Account: {source_account}
-- Destination Account: {destination_account}
-- Matched Fraud Rules: {rules_str}
+Alert Context:
+- Transaction ID: {alert.get('transaction_id')}
+- Amount: ${alert.get('amount')}
+- Transaction Type: {alert.get('transaction_type')}
+- Sender: {alert.get('account_orig')}
+- Destination: {alert.get('account_dest')}
+- Matched Behavioral Signals: {rules_str}
+- AI Suspicion Type: {alert.get('suspicion_type')}
+- AI Confidence: {alert.get('fraud_confidence')}%
 
 Relevant Fraud Investigation Policies:
 {policies_context}
 
-Generate a concise professional fraud investigation summary.
+Format your response in Markdown using these EXACT sections:
+### Behavioral Reasoning
+Briefly explain the suspicious behavior in 1-2 short sentences.
+
+### Policy References
+Quote the single most relevant policy in 1 sentence.
+
+### Recommended Procedures
+Provide 1-2 brief bullet points for immediate actions.
+
+Keep the entire response extremely short and simple. NO lengthy descriptions.
 """
 
         # OpenRouter Headers
@@ -90,15 +95,15 @@ Generate a concise professional fraud investigation summary.
             "messages": [
                 {
                     "role": "system",
-                    "content": "You are an expert banking fraud analyst."
+                    "content": "You are an expert SOC fraud analyst."
                 },
                 {
                     "role": "user",
                     "content": prompt
                 }
             ],
-            "temperature": 0.7,
-            "max_tokens": 400
+            "temperature": 0.5,
+            "max_tokens": 800
         }
 
         # API Request
@@ -111,7 +116,6 @@ Generate a concise professional fraud investigation summary.
 
         # Debug Logs
         print("STATUS CODE:", response.status_code)
-        print("RESPONSE:", response.text)
 
         # Raise error if failed
         response.raise_for_status()
@@ -123,13 +127,6 @@ Generate a concise professional fraud investigation summary.
 
         return ai_response
 
-    except requests.exceptions.HTTPError as e:
-        print("OpenRouter HTTP Error:", str(e))
-        return build_fallback_explanation(transaction_details, matched_rules)
-
-    except requests.exceptions.Timeout:
-        return build_fallback_explanation(transaction_details, matched_rules)
-
     except Exception as e:
-        print("Failed to generate AI explanation:", str(e))
-        return build_fallback_explanation(transaction_details, matched_rules)
+        print("Failed to generate investigation report:", str(e))
+        return f"Failed to generate investigation report: {str(e)}"
